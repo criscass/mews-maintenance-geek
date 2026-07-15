@@ -24,9 +24,13 @@ async function main() {
   const baseUrl = process.env.NEON_AUTH_BASE_URL;
   if (!baseUrl) throw new Error("NEON_AUTH_BASE_URL is not set");
 
+  // Better Auth requires an Origin header when callbackURL is not absolute.
   const res = await fetch(`${baseUrl}/sign-up/email`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Origin: "http://localhost:3000",
+    },
     body: JSON.stringify({ email, name, password }),
   });
   if (!res.ok) {
