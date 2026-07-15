@@ -23,7 +23,6 @@ export default async function CampaignsPage() {
       hotelName: hotels.name,
       total: sql<number>`count(${campaignRooms.id})::int`,
       done: sql<number>`count(*) filter (where ${campaignRooms.status} = 'done')::int`,
-      blocked: sql<number>`count(*) filter (where ${campaignRooms.status} = 'blocked')::int`,
     })
     .from(campaigns)
     .innerJoin(hotels, eq(campaigns.hotelId, hotels.id))
@@ -49,7 +48,7 @@ export default async function CampaignsPage() {
         <p className="text-gray-500">No campaigns yet. Create your first one.</p>
       ) : (
         <ul className="space-y-3">
-          {rows.map(({ campaign, hotelName, total, done, blocked }) => (
+          {rows.map(({ campaign, hotelName, total, done }) => (
             <li key={campaign.id}>
               <Link
                 href={`/campaigns/${campaign.id}`}
@@ -65,7 +64,6 @@ export default async function CampaignsPage() {
                 </div>
                 <div className="mt-1 text-sm text-gray-500">
                   {hotelName} · {done}/{total} rooms done
-                  {blocked > 0 && ` · ${blocked} blocked today`}
                 </div>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded bg-gray-100 dark:bg-gray-800">
                   <div

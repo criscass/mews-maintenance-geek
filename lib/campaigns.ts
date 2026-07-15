@@ -1,7 +1,6 @@
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { campaignRooms, campaigns, hotels, mewsBlocks, rooms } from "@/db/schema";
-import { mewsClientForHotel } from "@/lib/sync/rooms";
+import { campaignRooms, campaigns, hotels, rooms } from "@/db/schema";
 
 export interface CreateCampaignInput {
   hotelId: string;
@@ -163,45 +162,22 @@ async function excludeOutOfScopeRooms(campaignId: string): Promise<number> {
 }
 
 /**
- * Permanently delete a campaign: release any active Mews blocks for its
- * rooms, then hard-delete the row. campaign_rooms/mews_blocks cascade;
+ * Permanently delete a campaign. campaign_rooms cascade;
  * maintenance_log rows survive with campaign_id set to null.
  */
 export async function deleteCampaign(campaignId: string): Promise<void> {
-  const [row] = await db
-    .select({ campaign: campaigns, hotel: hotels })
-    .from(campaigns)
-    .innerJoin(hotels, eq(campaigns.hotelId, hotels.id))
-    .where(eq(campaigns.id, campaignId));
+  const [row] = await db.select().from(campaigns).where(eq(campaigns.id, campaignId));
   if (!row) throw new Error(`Campaign ${campaignId} not found`);
-
-  const activeBlocks = await db
-    .select({ block: mewsBlocks })
-    .from(mewsBlocks)
-    .innerJoin(campaignRooms, eq(mewsBlocks.campaignRoomId, campaignRooms.id))
-    .where(and(eq(campaignRooms.campaignId, campaignId), eq(mewsBlocks.status, "active")));
-
-  if (activeBlocks.length > 0) {
-    const client = mewsClientForHotel(row.hotel);
-    for (const { block } of activeBlocks) {
-      try {
-        await client.deleteResourceBlocks([block.mewsBlockId]);
-      } catch (err) {
-        // Block may already be gone in Mews; proceed with the delete regardless.
-        console.error(`Failed to delete Mews block ${block.mewsBlockId}:`, err);
-      }
-    }
-  }
 
   await db.delete(campaigns).where(eq(campaigns.id, campaignId));
 }
 
-/** Mark active campaigns with no pending/blocked rooms as completed. */
+/** Mark active campaigns with no pending rooms as completed. */
 export async function completeFinishedCampaigns(hotelId?: string): Promise<string[]> {
   const open = db
     .select({ id: campaignRooms.campaignId })
     .from(campaignRooms)
-    .where(inArray(campaignRooms.status, ["pending", "blocked"]));
+    .where(eq(campaignRooms.status, "pending"));
 
   const completed = await db
     .update(campaigns)

@@ -1,10 +1,9 @@
 /**
- * Smoke test against the public Mews demo environment.
- * Run: npx tsx scripts/mews-smoke.ts [--write]
+ * Smoke test against the public Mews demo environment. Read-only.
+ * Run: npx tsx scripts/mews-smoke.ts
  *
  * Default demo tokens are published by Mews (docs.mews.com/connector-api/guidelines/environments)
  * and contain no real data. Override via MEWS_* env vars.
- * --write additionally creates one InternalUse block on the first room and deletes it.
  */
 import "dotenv/config";
 import { MewsClient } from "../lib/mews/client";
@@ -47,27 +46,6 @@ async function main() {
 
   const blocks = await client.getResourceBlocks(interval);
   console.log(`Active resource blocks today: ${blocks.length}`);
-
-  if (process.argv.includes("--write")) {
-    const target = spaces[0];
-    if (!target) throw new Error("No space resource found to test block creation");
-    const start = new Date(now.getTime() + 60 * 60 * 1000);
-    const end = new Date(now.getTime() + 2 * 60 * 60 * 1000);
-    console.log(`\n[write] Creating InternalUse block on "${target.Name}"...`);
-    const created = await client.addResourceBlocks([
-      {
-        ResourceId: target.Id,
-        Type: "InternalUse",
-        StartUtc: start.toISOString(),
-        EndUtc: end.toISOString(),
-        Name: "MaintenanceGeek smoke test",
-        Notes: "Created by smoke test, deleted immediately.",
-      },
-    ]);
-    console.log(`[write] Created block ${created[0]?.Id}`);
-    await client.deleteResourceBlocks(created.map((b) => b.Id));
-    console.log("[write] Deleted block — write path OK");
-  }
 
   console.log("\nSmoke test passed.");
 }

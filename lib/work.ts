@@ -1,12 +1,11 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { campaignRooms, campaigns, maintenanceLog, rooms } from "@/db/schema";
-import { releaseBlockEarly } from "@/lib/picker/cleanup";
 import { completeFinishedCampaigns } from "@/lib/campaigns";
 
 /**
- * Mark a blocked campaign room as done: append to maintenance history,
- * release its Mews block early, and complete the campaign if it was last.
+ * Mark a campaign room as done: append to maintenance history and
+ * complete the campaign if it was the last open room.
  */
 export async function markRoomDone(input: {
   campaignRoomId: string;
@@ -42,31 +41,7 @@ export async function markRoomDone(input: {
     performedBy: input.userId ?? null,
   });
 
-  await releaseBlockEarly(input.campaignRoomId);
   await completeFinishedCampaigns(entry.campaign.hotelId);
-}
-
-/** Skip a blocked room: release its block and return it to the pending pool. */
-export async function skipRoom(input: {
-  campaignRoomId: string;
-  reason?: string | null;
-}): Promise<void> {
-  const [entry] = await db
-    .select()
-    .from(campaignRooms)
-    .where(and(eq(campaignRooms.id, input.campaignRoomId), eq(campaignRooms.status, "blocked")));
-  if (!entry) return;
-
-  await releaseBlockEarly(input.campaignRoomId);
-  await db
-    .update(campaignRooms)
-    .set({
-      status: "pending",
-      blockedForDate: null,
-      skipCount: sql`${campaignRooms.skipCount} + 1`,
-      lastSkipReason: input.reason ?? null,
-    })
-    .where(eq(campaignRooms.id, input.campaignRoomId));
 }
 
 /** Ad-hoc history entry outside any campaign (e.g. one-off repair). */

@@ -91,22 +91,9 @@ export interface MewsResourceBlock {
   DeletedUtc: string | null;
 }
 
-export interface ResourceBlockAddParams {
-  ResourceId: string;
-  Type: ResourceBlockType;
-  StartUtc: string;
-  EndUtc: string;
-  Name: string;
-  Notes?: string;
-}
-
 export interface ResourceBlocksGetAllResponse {
   ResourceBlocks: MewsResourceBlock[];
   Cursor: string | null;
-}
-
-export interface ResourceBlocksAddResponse {
-  ResourceBlocks: MewsResourceBlock[];
 }
 
 // --- reservations/getAll (ver 2023-06-06) -----------------------------------

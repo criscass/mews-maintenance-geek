@@ -2,9 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { hotels } from "@/db/schema";
 import { requireRole, requireUser } from "@/lib/auth/dal";
 import {
   activateCampaign,
@@ -14,9 +11,7 @@ import {
   pauseCampaign,
   updateCampaign,
 } from "@/lib/campaigns";
-import { runPickerForHotel } from "@/lib/picker/run";
-import { runCleanup } from "@/lib/picker/cleanup";
-import { markRoomDone, skipRoom } from "@/lib/work";
+import { markRoomDone } from "@/lib/work";
 
 export async function createCampaignAction(formData: FormData) {
   const user = await requireRole("power_user");
@@ -92,24 +87,6 @@ export async function archiveCampaignAction(formData: FormData) {
   redirect("/campaigns");
 }
 
-/** Manual trigger for testing; the daily cron does this in production. */
-export async function runPickerNowAction(formData: FormData) {
-  await requireUser();
-
-  const hotelId = String(formData.get("hotelId"));
-  const [hotel] = await db.select().from(hotels).where(eq(hotels.id, hotelId));
-  if (!hotel) throw new Error("Hotel not found");
-  await runPickerForHotel(hotel);
-  revalidatePath("/campaigns");
-}
-
-export async function runCleanupNowAction() {
-  await requireRole("admin");
-
-  await runCleanup();
-  revalidatePath("/campaigns");
-}
-
 export async function markDoneAction(formData: FormData) {
   const user = await requireUser();
 
@@ -117,16 +94,6 @@ export async function markDoneAction(formData: FormData) {
     campaignRoomId: String(formData.get("campaignRoomId")),
     userId: user.id,
     notes: String(formData.get("notes") ?? "").trim() || null,
-  });
-  revalidatePath("/campaigns");
-}
-
-export async function skipRoomAction(formData: FormData) {
-  await requireUser();
-
-  await skipRoom({
-    campaignRoomId: String(formData.get("campaignRoomId")),
-    reason: String(formData.get("reason") ?? "").trim() || null,
   });
   revalidatePath("/campaigns");
 }

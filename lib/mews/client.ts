@@ -6,8 +6,6 @@ import type {
   MewsResourceBlock,
   ReservationsGetAllResponse,
   ReservationState,
-  ResourceBlockAddParams,
-  ResourceBlocksAddResponse,
   ResourceBlocksGetAllResponse,
   ResourcesGetAllResponse,
   UtcInterval,
@@ -136,19 +134,5 @@ export class MewsClient {
       { CollidingUtc: collidingUtc, ActivityStates: ["Active"] },
       (r) => r.ResourceBlocks ?? [],
     );
-  }
-
-  /** Create maintenance blocks. Returns the created blocks with their Mews ids. */
-  async addResourceBlocks(blocks: ResourceBlockAddParams[]): Promise<MewsResourceBlock[]> {
-    if (blocks.length === 0) return [];
-    const response = await this.request<ResourceBlocksAddResponse>("resourceBlocks/add", {
-      ResourceBlocks: blocks,
-    });
-    return response.ResourceBlocks ?? [];
-  }
-
-  async deleteResourceBlocks(resourceBlockIds: string[]): Promise<void> {
-    if (resourceBlockIds.length === 0) return;
-    await this.request("resourceBlocks/delete", { ResourceBlockIds: resourceBlockIds });
   }
 }
