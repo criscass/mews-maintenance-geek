@@ -9,7 +9,9 @@ import {
   activateCampaign,
   archiveCampaign,
   createCampaign,
+  deleteCampaign,
   pauseCampaign,
+  updateCampaign,
 } from "@/lib/campaigns";
 import { runPickerForHotel } from "@/lib/picker/run";
 import { runCleanup } from "@/lib/picker/cleanup";
@@ -34,6 +36,32 @@ export async function createCampaignAction(formData: FormData) {
 
   revalidatePath("/campaigns");
   redirect(`/campaigns/${campaign.id}`);
+}
+
+export async function updateCampaignAction(formData: FormData) {
+  const campaignId = String(formData.get("campaignId"));
+  const scopeFloorsRaw = String(formData.get("scopeFloors") ?? "").trim();
+  const recurrenceRaw = String(formData.get("recurrenceMonths") ?? "").trim();
+
+  await updateCampaign(campaignId, {
+    name: String(formData.get("name")).trim(),
+    taskDescription: String(formData.get("taskDescription")).trim(),
+    dailyQuota: Number(formData.get("dailyQuota")),
+    blockStart: String(formData.get("blockStart")),
+    blockEnd: String(formData.get("blockEnd")),
+    scopeFloors: scopeFloorsRaw ? scopeFloorsRaw.split(",").map((s) => s.trim()) : null,
+    recurrenceMonths: recurrenceRaw ? Number(recurrenceRaw) : null,
+  });
+
+  revalidatePath("/campaigns");
+  revalidatePath(`/campaigns/${campaignId}`);
+  redirect(`/campaigns/${campaignId}`);
+}
+
+export async function deleteCampaignAction(formData: FormData) {
+  await deleteCampaign(String(formData.get("campaignId")));
+  revalidatePath("/campaigns");
+  redirect("/campaigns");
 }
 
 export async function activateCampaignAction(formData: FormData) {

@@ -105,10 +105,21 @@ export default async function CampaignDetailPage({
             </form>
           </>
         )}
+        {campaign.status !== "archived" && campaign.status !== "completed" && (
+          <Link href={`/campaigns/${campaign.id}/edit`} className={`${buttonClass} bg-gray-500 hover:bg-gray-600`}>
+            Edit
+          </Link>
+        )}
         <form action={archiveCampaignAction}>
           <input type="hidden" name="campaignId" value={campaign.id} />
           <button className={`${buttonClass} bg-gray-500 hover:bg-gray-600`}>Archive</button>
         </form>
+        <Link
+          href={`/campaigns/${campaign.id}/delete`}
+          className={`${buttonClass} border border-red-600 bg-white !text-red-600 hover:bg-red-50 dark:bg-gray-900 dark:hover:bg-red-950`}
+        >
+          Delete
+        </Link>
       </div>
 
       <h2 className="mt-8 mb-3 text-lg font-semibold">

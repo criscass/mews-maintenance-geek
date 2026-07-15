@@ -1,6 +1,7 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { campaignRooms, campaigns, hotels, rooms } from "@/db/schema";
+import { campaignRooms, campaigns, hotels, mewsBlocks, rooms } from "@/db/schema";
+import { mewsClientForHotel } from "@/lib/sync/rooms";
 
 export interface CreateCampaignInput {
   hotelId: string;
@@ -91,6 +92,108 @@ export async function archiveCampaign(campaignId: string) {
     .update(campaigns)
     .set({ status: "archived" })
     .where(eq(campaigns.id, campaignId));
+}
+
+export interface UpdateCampaignInput {
+  name: string;
+  taskDescription: string;
+  dailyQuota: number;
+  blockStart: string; // "HH:MM"
+  blockEnd: string; // "HH:MM"
+  scopeFloors?: string[] | null;
+  recurrenceMonths?: number | null;
+}
+
+/**
+ * Update a campaign's editable fields and reconcile campaign_rooms with the
+ * (possibly changed) scope: add newly in-scope rooms, exclude pending rooms
+ * that fell out of scope. hotelId is intentionally not editable — it anchors
+ * the room scope.
+ */
+export async function updateCampaign(campaignId: string, input: UpdateCampaignInput) {
+  const [campaign] = await db
+    .update(campaigns)
+    .set({
+      name: input.name,
+      taskDescription: input.taskDescription,
+      dailyQuota: input.dailyQuota,
+      blockStart: input.blockStart,
+      blockEnd: input.blockEnd,
+      scopeFloors: input.scopeFloors?.length ? input.scopeFloors : null,
+      recurrenceMonths: input.recurrenceMonths ?? null,
+    })
+    .where(eq(campaigns.id, campaignId))
+    .returning();
+  if (!campaign) throw new Error(`Campaign ${campaignId} not found`);
+
+  await expandCampaignScope(campaign.id);
+  await excludeOutOfScopeRooms(campaign.id);
+  return campaign;
+}
+
+/** Mark pending campaign_rooms whose room fell out of the current scope as excluded. */
+async function excludeOutOfScopeRooms(campaignId: string): Promise<number> {
+  const [campaign] = await db.select().from(campaigns).where(eq(campaigns.id, campaignId));
+  if (!campaign) return 0;
+
+  const conditions = [eq(rooms.hotelId, campaign.hotelId), eq(rooms.isActive, true)];
+  if (campaign.scopeFloors?.length) {
+    conditions.push(inArray(rooms.floor, campaign.scopeFloors));
+  }
+  if (campaign.scopeCategoryIds?.length) {
+    conditions.push(inArray(rooms.categoryId, campaign.scopeCategoryIds));
+  }
+  const inScopeRoomIds = db
+    .select({ id: rooms.id })
+    .from(rooms)
+    .where(and(...conditions));
+
+  const excluded = await db
+    .update(campaignRooms)
+    .set({ status: "excluded" })
+    .where(
+      and(
+        eq(campaignRooms.campaignId, campaignId),
+        eq(campaignRooms.status, "pending"),
+        notInArray(campaignRooms.roomId, inScopeRoomIds),
+      ),
+    )
+    .returning({ id: campaignRooms.id });
+  return excluded.length;
+}
+
+/**
+ * Permanently delete a campaign: release any active Mews blocks for its
+ * rooms, then hard-delete the row. campaign_rooms/mews_blocks cascade;
+ * maintenance_log rows survive with campaign_id set to null.
+ */
+export async function deleteCampaign(campaignId: string): Promise<void> {
+  const [row] = await db
+    .select({ campaign: campaigns, hotel: hotels })
+    .from(campaigns)
+    .innerJoin(hotels, eq(campaigns.hotelId, hotels.id))
+    .where(eq(campaigns.id, campaignId));
+  if (!row) throw new Error(`Campaign ${campaignId} not found`);
+
+  const activeBlocks = await db
+    .select({ block: mewsBlocks })
+    .from(mewsBlocks)
+    .innerJoin(campaignRooms, eq(mewsBlocks.campaignRoomId, campaignRooms.id))
+    .where(and(eq(campaignRooms.campaignId, campaignId), eq(mewsBlocks.status, "active")));
+
+  if (activeBlocks.length > 0) {
+    const client = mewsClientForHotel(row.hotel);
+    for (const { block } of activeBlocks) {
+      try {
+        await client.deleteResourceBlocks([block.mewsBlockId]);
+      } catch (err) {
+        // Block may already be gone in Mews; proceed with the delete regardless.
+        console.error(`Failed to delete Mews block ${block.mewsBlockId}:`, err);
+      }
+    }
+  }
+
+  await db.delete(campaigns).where(eq(campaigns.id, campaignId));
 }
 
 /** Mark active campaigns with no pending/blocked rooms as completed. */
