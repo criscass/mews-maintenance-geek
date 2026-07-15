@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { campaigns, hotels } from "@/db/schema";
+import { requireRole } from "@/lib/auth/dal";
 import { updateCampaignAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,8 @@ export default async function EditCampaignPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireRole("power_user");
+
   const { id } = await params;
 
   const [row] = await db

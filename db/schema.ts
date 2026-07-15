@@ -16,7 +16,7 @@ import {
 // Enums
 // ---------------------------------------------------------------------------
 
-export const userRole = pgEnum("user_role", ["admin", "technician"]);
+export const userRole = pgEnum("user_role", ["admin", "technician", "power_user"]);
 
 export const campaignStatus = pgEnum("campaign_status", [
   "draft",
@@ -71,7 +71,7 @@ export const hotels = pgTable("hotels", {
 });
 
 export const users = pgTable("users", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: uuid("id").primaryKey(),
   email: text("email").notNull().unique(),
   name: text("name").notNull(),
   role: userRole("role").notNull().default("technician"),

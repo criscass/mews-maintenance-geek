@@ -2,6 +2,7 @@ import Link from "next/link";
 import { desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { campaignRooms, campaigns, hotels } from "@/db/schema";
+import { requireUser, roleAtLeast } from "@/lib/auth/dal";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,8 @@ const statusColors: Record<string, string> = {
 };
 
 export default async function CampaignsPage() {
+  const user = await requireUser();
+
   const rows = await db
     .select({
       campaign: campaigns,
@@ -32,12 +35,14 @@ export default async function CampaignsPage() {
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-2xl font-bold">Campaigns</h1>
-        <Link
-          href="/campaigns/new"
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-        >
-          + New campaign
-        </Link>
+        {roleAtLeast(user, "power_user") && (
+          <Link
+            href="/campaigns/new"
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          >
+            + New campaign
+          </Link>
+        )}
       </div>
 
       {rows.length === 0 ? (

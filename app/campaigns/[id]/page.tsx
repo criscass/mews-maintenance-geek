@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { campaignRooms, campaigns, hotels, rooms } from "@/db/schema";
+import { requireUser, roleAtLeast } from "@/lib/auth/dal";
 import {
   activateCampaignAction,
   archiveCampaignAction,
@@ -22,6 +23,9 @@ export default async function CampaignDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const user = await requireUser();
+  const canManage = roleAtLeast(user, "power_user");
+
   const { id } = await params;
 
   const [row] = await db
@@ -85,7 +89,7 @@ export default async function CampaignDetailPage({
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        {(campaign.status === "draft" || campaign.status === "paused") && (
+        {canManage && (campaign.status === "draft" || campaign.status === "paused") && (
           <form action={activateCampaignAction}>
             <input type="hidden" name="campaignId" value={campaign.id} />
             <button className={`${buttonClass} bg-green-600 hover:bg-green-700`}>Activate</button>
@@ -93,10 +97,12 @@ export default async function CampaignDetailPage({
         )}
         {campaign.status === "active" && (
           <>
-            <form action={pauseCampaignAction}>
-              <input type="hidden" name="campaignId" value={campaign.id} />
-              <button className={`${buttonClass} bg-yellow-600 hover:bg-yellow-700`}>Pause</button>
-            </form>
+            {canManage && (
+              <form action={pauseCampaignAction}>
+                <input type="hidden" name="campaignId" value={campaign.id} />
+                <button className={`${buttonClass} bg-yellow-600 hover:bg-yellow-700`}>Pause</button>
+              </form>
+            )}
             <form action={runPickerNowAction}>
               <input type="hidden" name="hotelId" value={hotel.id} />
               <button className={`${buttonClass} bg-blue-600 hover:bg-blue-700`}>
@@ -105,21 +111,25 @@ export default async function CampaignDetailPage({
             </form>
           </>
         )}
-        {campaign.status !== "archived" && campaign.status !== "completed" && (
+        {canManage && campaign.status !== "archived" && campaign.status !== "completed" && (
           <Link href={`/campaigns/${campaign.id}/edit`} className={`${buttonClass} bg-gray-500 hover:bg-gray-600`}>
             Edit
           </Link>
         )}
-        <form action={archiveCampaignAction}>
-          <input type="hidden" name="campaignId" value={campaign.id} />
-          <button className={`${buttonClass} bg-gray-500 hover:bg-gray-600`}>Archive</button>
-        </form>
-        <Link
-          href={`/campaigns/${campaign.id}/delete`}
-          className={`${buttonClass} border border-red-600 bg-white !text-red-600 hover:bg-red-50 dark:bg-gray-900 dark:hover:bg-red-950`}
-        >
-          Delete
-        </Link>
+        {canManage && (
+          <form action={archiveCampaignAction}>
+            <input type="hidden" name="campaignId" value={campaign.id} />
+            <button className={`${buttonClass} bg-gray-500 hover:bg-gray-600`}>Archive</button>
+          </form>
+        )}
+        {canManage && (
+          <Link
+            href={`/campaigns/${campaign.id}/delete`}
+            className={`${buttonClass} border border-red-600 bg-white !text-red-600 hover:bg-red-50 dark:bg-gray-900 dark:hover:bg-red-950`}
+          >
+            Delete
+          </Link>
+        )}
       </div>
 
       <h2 className="mt-8 mb-3 text-lg font-semibold">

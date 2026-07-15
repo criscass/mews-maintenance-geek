@@ -2,10 +2,13 @@ import Link from "next/link";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { campaigns, hotels, rooms } from "@/db/schema";
+import { requireUser } from "@/lib/auth/dal";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
+  await requireUser();
+
   const hotelRows = await db
     .select({
       hotel: hotels,

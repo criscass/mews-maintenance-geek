@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { hotels } from "@/db/schema";
+import { requireRole } from "@/lib/auth/dal";
 import { createCampaignAction } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +10,8 @@ const inputClass =
   "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900";
 
 export default async function NewCampaignPage() {
+  await requireRole("power_user");
+
   const hotelList = await db.select().from(hotels).where(eq(hotels.isActive, true));
 
   return (
